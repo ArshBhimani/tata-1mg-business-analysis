@@ -1,0 +1,127 @@
+-- =====================================================
+-- Tata 1mg Power BI Dashboard - DAX Code
+-- =====================================================
+
+-- -----------------------------------------------------
+-- Calculated Table
+-- -----------------------------------------------------
+
+DimDate = 
+ADDCOLUMNS(
+CALENDAR(DATE(2025,1,1), DATE(2026,10,31)),
+"Year", YEAR([Date]),
+"Month", FORMAT([Date], "MMMM"),
+"Month Number", MONTH([Date]),
+"Year Month", FORMAT([Date], "YYYY-MM"),
+"Quarter", "Q" & FORMAT([Date], "Q")
+)
+
+
+-- -----------------------------------------------------
+-- Measures
+-- -----------------------------------------------------
+
+AOV = DIVIDE([revenue],[delivered_orders],0)
+
+Average MoM Growth = 
+CALCULATE(
+AVERAGEX(
+FILTER(
+VALUES(DimDate[Year Month]),
+NOT ISBLANK([Revenue])
+),
+[MoM Growth]
+),
+REMOVEFILTERS(DimDate)
+)
+
+Basket size = DIVIDE([Units sold],[delivered_orders])
+
+Combined revenue = [revenue] + 'tata1mg_db lab_bookings'[lab_bookings_revenue]
+
+MoM Growth = 
+DIVIDE(
+[Revenue] - [Previous Month Revenue],
+[Previous Month Revenue]
+)
+
+Previous Month Revenue = 
+CALCULATE(
+[Revenue],
+REMOVEFILTERS(DimDate),
+PREVIOUSMONTH(DimDate[Date])
+)
+
+Product revenue contribution = DIVIDE([revenue],
+CALCULATE([revenue],
+REMOVEFILTERS('tata1mg_db products'[product_name])))
+
+revenue = CALCULATE(SUMX('tata1mg_db order_items','tata1mg_db order_items'[quantity]*'tata1mg_db order_items'[unit_price]),
+'tata1mg_db orders'[order_status] = "Delivered",
+'tata1mg_db order_items'[item_status] = "Fulfilled")
+
+Total orders = DISTINCTCOUNT('tata1mg_db orders'[order_id])
+
+Units sold = CALCULATE(
+SUM('tata1mg_db order_items'[quantity]),
+'tata1mg_db order_items'[item_status] = "Fulfilled",
+'tata1mg_db orders'[order_status] = "Delivered")
+
+Cancel rate = DIVIDE([Cancelled orders],
+DISTINCTCOUNT('tata1mg_db orders'[order_id]))
+
+Cancelled orders = CALCULATE(
+DISTINCTCOUNT('tata1mg_db orders'[order_id]),
+'tata1mg_db orders'[order_status] = "Cancelled")
+
+Delivered_order_rate = DIVIDE(
+CALCULATE(DISTINCTCOUNT('tata1mg_db orders'[order_id]),
+'tata1mg_db orders'[order_status] = "Delivered"),
+[Total orders])
+
+delivered_orders = CALCULATE(COUNT('tata1mg_db orders'[order_id]),
+'tata1mg_db orders'[order_status] = "Delivered")
+
+Returned_orders = CALCULATE(COUNT('tata1mg_db orders'[order_id]),
+'tata1mg_db orders'[order_status] = "Returned")
+
+Stockout Orders = 
+CALCULATE(
+DISTINCTCOUNT('tata1mg_db order_items'[order_id]),
+'tata1mg_db order_items'[item_status] = "Out of Stock",
+'tata1mg_db orders'[order_status] = "Delivered"
+)
+
+Stockout Rate = 
+DIVIDE(
+[Stockout Orders],
+[delivered_orders]
+)
+
+Lab collection rate = DIVIDE(CALCULATE(DISTINCTCOUNT('tata1mg_db lab_bookings'[booking_id]),
+'tata1mg_db lab_bookings'[collection_status] = "Collected"),
+[Total bookings])
+
+lab_bookings_revenue = CALCULATE(
+SUM('tata1mg_db lab_bookings'[booking_amount]),
+'tata1mg_db lab_bookings'[collection_status] = "Collected")
+
+Missed rate = DIVIDE(CALCULATE(DISTINCTCOUNT('tata1mg_db lab_bookings'[booking_id]),
+'tata1mg_db lab_bookings'[collection_status] = "Missed"),
+DISTINCTCOUNT('tata1mg_db lab_bookings'[booking_id]))
+
+Rescheduled rate = DIVIDE(CALCULATE(DISTINCTCOUNT('tata1mg_db lab_bookings'[booking_id]),
+'tata1mg_db lab_bookings'[collection_status] = "Rescheduled"),
+DISTINCTCOUNT('tata1mg_db lab_bookings'[booking_id]))
+
+Test Booking Count = 
+CALCULATE(
+DISTINCTCOUNT('tata1mg_db lab_bookings'[booking_id]),
+'tata1mg_db lab_bookings'[collection_status] = "Collected"
+)
+
+Test revenue contribution = DIVIDE('tata1mg_db lab_bookings'[lab_bookings_revenue],
+CALCULATE('tata1mg_db lab_bookings'[lab_bookings_revenue],
+REMOVEFILTERS('tata1mg_db lab_tests'[test_name])))
+
+Total bookings = DISTINCTCOUNT('tata1mg_db lab_bookings'[booking_id])
